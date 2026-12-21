@@ -15,7 +15,7 @@ import LaptopImg from './assets/Laptop.png';
 import LeafImg from './assets/Leaf.png';
 import MoonImg from './assets/Moon.png';
 import PizzaImg from './assets/Pizza.png';
-import TshirtImg from './assets/T-shirt.png';
+import TshirtImg from './assets/T-Shirt.png';
 import TrafficLightImg from './assets/Traffic Light.png';
 import WineGlassImg from './assets/Wine Glass.png';
 
