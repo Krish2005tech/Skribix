@@ -281,7 +281,7 @@ export default function DrawingToolMobile({ initialClass = null }) {
     }
     
     function sendPredictionRequest(imageBase64) {
-      fetch("http://34.131.175.227:7001/predict", {
+      fetch(`${import.meta.env.VITE_API_URL || "http://127.0.0.1:7001"}/predict`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
