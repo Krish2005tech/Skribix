@@ -3,3 +3,4 @@ extracted_features.csv
 
 # model weights: kept locally / copied to server with scp, never committed (210 MB > GitHub 100 MB limit)
 backend_api/best_ann_model_4.h5
+__pycache__/
