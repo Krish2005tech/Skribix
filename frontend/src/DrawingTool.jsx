@@ -21,17 +21,19 @@ import WineGlassImg from './assets/Wine Glass.png';
 
 export default function DrawingTool({ initialClass = null }) {
   const canvasRef = useRef(null);
+  const sampleImgRef = useRef(null); // sample currently on the canvas
+  const pendingSampleRef = useRef(null); // sample still loading
   const [tool, setTool] = useState("pencil");
+  // Strokes in the order they were made: { tool: "pencil" | "eraser", points: [{ x, y }] }
   const [paths, setPaths] = useState([]);
-  const [currentPath, setCurrentPath] = useState([]);
-  const [erasing, setErasing] = useState(false);
+  const [currentPath, setCurrentPath] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [prediction, setPrediction] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [sampleImage, setSampleImage] = useState(false);
-  const [sampleImageClass, setSampleImageClass] = useState(null);
 
   const canvas_size = 400;
+  const erasing = currentPath?.tool === "eraser";
 
    // Sample images mapping
    const sampleImages = {
@@ -84,37 +86,21 @@ export default function DrawingTool({ initialClass = null }) {
   const loadSampleImage = (className) => {
     if (!sampleImages[className]) return;
     
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    
-    // Clear the canvas first
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
-    // Load and draw the sample image
     const img = new Image();
+    pendingSampleRef.current = img;
     img.onload = () => {
-      // Center the image on the canvas
-      const scale = Math.min(
-        (canvas.width * 0.8) / img.width,
-        (canvas.height * 0.8) / img.height
-      );
-      
-      const centerX = (canvas.width - img.width * scale) / 2;
-      const centerY = (canvas.height - img.height * scale) / 2;
-      
-      ctx.drawImage(img, centerX, centerY, img.width * scale, img.height * scale);
-      
-      // Clear existing paths since we're directly drawing the image
+      // Ignore this image if another sample was picked, or Clear was pressed, meanwhile
+      if (pendingSampleRef.current !== img) return;
+      pendingSampleRef.current = null;
+      sampleImgRef.current = img;
+
       setPaths([]);
-      
-      // Set sample image flag but don't set prediction
+      setCurrentPath(null);
       setSampleImage(true);
-      setSampleImageClass(className);
-      
+
       // Reset prediction when loading a new sample
       setPrediction(null);
+      redraw([]);
     };
     
     img.src = sampleImages[className];
@@ -132,164 +118,79 @@ export default function DrawingTool({ initialClass = null }) {
     loadSampleImage(className);
   };
 
-  const startDrawing = (e) => {
+  const getPoint = (e) => {
+    const { clientX, clientY } = e;
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setCurrentPath([{ x, y }]);
+    return { x: clientX - rect.left, y: clientY - rect.top };
   };
 
-  const draw = (e) => {
-    if (!currentPath.length) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const newPath = [...currentPath, { x, y }];
+  const startStroke = (e) => {
+    // Nothing to erase on a blank canvas
+    if (tool === "eraser" && !sampleImage && paths.length === 0) return;
+    const newPath = { tool, points: [getPoint(e)] };
     setCurrentPath(newPath);
     redraw([...paths, newPath]);
   };
 
-  const endDrawing = () => {
-    if (currentPath.length > 0) {
-      setPaths([...paths, currentPath]);
-      setCurrentPath([]);
-    }
+  const continueStroke = (e) => {
+    if (!currentPath) return;
+    const newPath = { ...currentPath, points: [...currentPath.points, getPoint(e)] };
+    setCurrentPath(newPath);
+    redraw([...paths, newPath]);
   };
 
-  const eraseStrokes = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    setPaths((prevPaths) => {
-      const newPaths = prevPaths.filter(
-        (path) => !path.some((point) => Math.hypot(point.x - x, point.y - y) < 15)
-      );
-      redraw(newPaths);
-      return newPaths;
-    });
+  const endStroke = () => {
+    if (!currentPath) return;
+    setPaths([...paths, currentPath]);
+    setCurrentPath(null);
   };
 
+  // Repaint everything: white background, then the sample image, then the strokes
   const redraw = (allPaths) => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
-    
-    // Don't clear if we have a sample image and no paths yet
-    // This preserves the sample image when we start drawing
-    if (!(sampleImage && allPaths.length === 0)) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      // If we cleared and had a sample image, redraw it
-      if (sampleImage) {
-        // Get the class name from the emoji to label mapping
-        let className = null;
-        for (const [label, emoji] of Object.entries(labelToEmoji)) {
-          if (sampleImages[label]) {
-            className = label;
-            break;
-          }
-        }
-        
-        if (className) {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(
-              (canvas.width * 0.8) / img.width,
-              (canvas.height * 0.8) / img.height
-            );
-            
-            const centerX = (canvas.width - img.width * scale) / 2;
-            const centerY = (canvas.height - img.height * scale) / 2;
-            
-            ctx.drawImage(img, centerX, centerY, img.width * scale, img.height * scale);
-            
-            // Draw paths on top of the image
-            drawPaths(ctx, allPaths);
-          };
-          
-          // Find the correct sample image
-          for (const [imgLabel, imgSrc] of Object.entries(sampleImages)) {
-            if (imgLabel === className) {
-              img.src = imgSrc;
-              break;
-            }
-          }
-          
-          return; // Exit early as the onload will handle drawing paths
-        }
-      }
+
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const img = sampleImgRef.current;
+    if (img) {
+      // Center the image on the canvas
+      const scale = Math.min(
+        (canvas.width * 0.8) / img.width,
+        (canvas.height * 0.8) / img.height
+      );
+      const width = img.width * scale;
+      const height = img.height * scale;
+      ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
     }
-    
-    // Draw all paths
-    drawPaths(ctx, allPaths);
-  };
-  
-  // Helper function to draw paths
-  const drawPaths = (ctx, allPaths) => {
-    ctx.lineWidth = 3;
+
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "black";
-    
-    for (const path of allPaths) {
+    for (const { tool: strokeTool, points } of allPaths) {
+      // The eraser paints the background colour, so it covers the sample and pencil alike
+      const isEraser = strokeTool === "eraser";
+      ctx.strokeStyle = isEraser ? "white" : "black";
+      ctx.lineWidth = isEraser ? 24 : 3;
       ctx.beginPath();
-      for (let i = 0; i < path.length; i++) {
-        const { x, y } = path[i];
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      ctx.moveTo(points[0].x, points[0].y);
+      // Starting with a line to the same point makes a single click leave a dot
+      for (const { x, y } of points) ctx.lineTo(x, y);
       ctx.stroke();
     }
   };
 
   const predictImage = async () => {
-    if (paths.length === 0 && !sampleImageClass) {
+    if (paths.length === 0 && !sampleImage) {
       alert("Please draw something first!");
       return;
     }
   
     setIsLoading(true);
     
-    // Force a redraw right before capturing
-    if (sampleImageClass && sampleImages[sampleImageClass]) {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext("2d");
-      
-      // Clear and redraw everything from scratch
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      // Draw the sample image
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(
-          (canvas.width * 0.8) / img.width,
-          (canvas.height * 0.8) / img.height
-        );
-        
-        const centerX = (canvas.width - img.width * scale) / 2;
-        const centerY = (canvas.height - img.height * scale) / 2;
-        
-        ctx.drawImage(img, centerX, centerY, img.width * scale, img.height * scale);
-        
-        // Draw paths on top
-        drawPaths(ctx, paths);
-        
-        // Now capture and send
-        const imageBase64 = canvas.toDataURL("image/png");
-        sendPredictionRequest(imageBase64);
-      };
-      
-      img.src = sampleImages[sampleImageClass];
-    } else {
-      // No sample image, just capture current canvas
-      const canvas = canvasRef.current;
-      const imageBase64 = canvas.toDataURL("image/png");
-      sendPredictionRequest(imageBase64);
-    }
+    // Make sure the canvas is up to date, then send exactly what is on it
+    redraw(paths);
+    sendPredictionRequest(canvasRef.current.toDataURL("image/png"));
     
     function sendPredictionRequest(imageBase64) {
       fetch(`${import.meta.env.VITE_API_URL || "http://127.0.0.1:7001"}/predict`, {
@@ -328,25 +229,18 @@ export default function DrawingTool({ initialClass = null }) {
   };
 
   const clearImage = () => {
+    pendingSampleRef.current = null;
+    sampleImgRef.current = null;
     setSampleImage(false);
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     setPaths([]);
+    setCurrentPath(null);
     setPrediction(null);
-    setSampleImageClass(null);
-  }
+    redraw([]);
+  };
 
   const handleMouseMove = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setMousePos({ x, y });
-
-    if (tool === "pencil") draw(e);
-    else if (tool === "eraser" && erasing) eraseStrokes(e);
+    setMousePos(getPoint(e));
+    continueStroke(e);
   };
 
   useEffect(() => {
@@ -419,19 +313,10 @@ export default function DrawingTool({ initialClass = null }) {
               width={canvas_size}
               height={canvas_size}
               className="drawing-canvas"
-              onMouseDown={(e) => {
-                if (tool === "pencil") startDrawing(e);
-                else if (tool === "eraser") setErasing(true);
-              }}
+              onMouseDown={startStroke}
               onMouseMove={handleMouseMove}
-              onMouseUp={() => {
-                if (tool === "pencil") endDrawing();
-                else if (tool === "eraser") setErasing(false);
-              }}
-              onMouseLeave={() => {
-                if (tool === "pencil") endDrawing();
-                else if (tool === "eraser") setErasing(false);
-              }}
+              onMouseUp={endStroke}
+              onMouseLeave={endStroke}
             />
 
             {/* Custom Cursor */}
