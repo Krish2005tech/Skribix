@@ -1,150 +1,83 @@
-# Skribix
-Skribix focuses on hand-drawn sketch recognition. It leverages machine learning and deep learning techniques to classify sketches into various object categories. The project is designed to provide an easy-to-use interface for training and testing models on sketch datasets. </br>
+<div align="center">
+  <img src="https://raw.githubusercontent.com/Krish2005tech/Skribix/main/skribixlogo.png" alt="Skribix logo" width="250">
+  <p><b>Draw something, and Skribix guesses what it is.</b></p>
+  <p><a href="https://sketch.krish.codes"><b>Try the live demo</b></a></p>
+  <img src="https://raw.githubusercontent.com/Krish2005tech/Skribix/main/web%20page/Skribix_web.png" alt="A laptop sketched on the Skribix canvas, with the prediction Laptop beside it" width="650">
+</div>
 
-Make your sketches here - [**Skribix - Handdrawn sketch recognition**](http://34.131.175.227/)
+## What it does
 
-## Versioning
-- **skribix_v1:** Utilizes 250 classes of images for image recognition.
-- **skribix_v2:** A scaled-down version with 15 handpicked classes of images for improved accuracy and performance.
+Skribix recognises simple hand-drawn outlines. We built several feature extraction methods and models, compared them on the same sketches, and put one behind a web drawing tool.
 
-## Features
-- Classification of hand-drawn sketches into multiple object categories.
-- Implementation of various machine learning algorithms:
-  - KNN
-  - SVM
-  - Decision Trees
-  - Naive Bayes
-  - ANN
-  - CNN
-- Robust feature extraction techniques for enhanced accuracy.
-- Easy-to-use interface for training and testing models.
-- Modular structure for extensibility.
+The demo knows 15 objects: airplane, book, cup, envelope, fan, fork, hat, key, laptop, leaf, moon, pizza, t-shirt, traffic light and wineglass.
 
-## Installation
-1. Clone the repository:
-    ```bash
-    git clone https://github.com/Sahil-1918912/Skribix.git
-    ```
-2. Navigate to the project directory:
-    ```bash
-    cd Skribix-2
-    ```
-3. Install the required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
+## Results
 
-## Project Structure
+The best test accuracy for each approach:
+
+| Dataset | Features | Best model | Test accuracy |
+|---|---|---|---|
+| 250 classes, 20,000 sketches | S-HOG | PCA + Naive Bayes | 55.00% |
+| 15 classes, 1,200 sketches | Visual words, hard assignment | K-Means + SVM | 78.75% |
+| 15 classes, 1,200 sketches | Visual words, soft assignment | K-Means + SVM | 81.25% |
+| 15 classes, 1,200 sketches | **Edge detection** | **K-Means + SVM** | **84.16%** |
+| 15 classes, 1,200 sketches | Augmented images | CNN | 73.67% |
+
+Going from 250 classes to 15 helped most. With only 80 sketches per class, hand-made features beat the CNN. Several models scored 100% in training, a clear sign of overfitting.
+
+More detail is in the [models summary](https://github.com/Krish2005tech/Skribix/blob/main/Skribix_Models_Summary.pdf).
+
+## How the demo works
+
+1. You draw on a canvas in the React app.
+2. The drawing is sent to a Flask API as an image.
+3. The API resizes it to 128×128, inverts it and passes it to a CNN trained on the 15 classes.
+4. The predicted label is shown beside the canvas.
+
+## Run it locally
+
+This branch has only the app, without the notebooks and datasets. You need Python 3.9 to 3.12 and Node.js.
+
+> **The trained model is not in the repository.** `best_ann_model_4.h5` is about 210 MB, which is over GitHub's file limit. Train it with [`improved_cnn.ipynb`](https://github.com/Krish2005tech/Skribix/blob/main/skribix_v2/best%20model/improved_cnn.ipynb) and put it in `backend_api/`.
 
 ```bash
-    skribix/
-    ├── backend_api   
-    │   ├── api.ipynb
-    │   ├── api.py
-    │   └── test.ipynb         
-    ├── frontend   
-    │   ├── public
-    │   └── src
-    │        ├── assets
-    │        │      └── react.svg
-    │        ├── App.css
-    │        ├── App.jsx
-    │        ├── DrawingTool.jsx
-    │        ├── index.css
-    │        └── main.jsx
-    ├── skribix_v1 
-    │   ├── feature extraction   
-    │   └── models  
-    ├── skribix_v2   
-    │   ├── ann model  
-    │   ├── bayesian_model
-    │   ├── best model
-    │   ├── clustering
-    │   ├── cnn model 
-    │   ├── edge_detection
-    │   ├── feature extraction
-    │   ├── feature_extraction_smooth
-    │   ├── ImageDataGenerator
-    │   ├── knn
-    │   ├── knn model
-    │   ├── sketches
-    │   └── svm model
-    ├── web page 
-    │   └── index.html               
-    ├── .gitignore         
-    ├── LICENSE                  
-    ├── README.md
-    └── requirements.txt
+git clone --single-branch -b deploy-minimal https://github.com/Krish2005tech/Skribix.git
+cd Skribix
 ```
 
-## Usage
-### Backend
-1. Start the backend API:
-    ```bash
-    python backend_api/api.py
-    ```
-2. Test the backend using the provided Jupyter Notebook:
-    ```bash
-    jupyter notebook backend_api/test.ipynb
-    ```
+**Backend**, on http://localhost:7001:
 
-### Frontend
-1. Navigate to the `frontend` directory:
-    ```bash
-    cd frontend
-    ```
-2. Install frontend dependencies:
-    ```bash
-    npm install
-    ```
-3. Start the development server:
-    ```bash
-    npm run dev
-    ```
+```bash
+cd backend_api
+pip install -r requirements.txt
+python api.py
+```
 
-### Training Models
-1. Train a model using one of the supported algorithms:
-    ```bash
-    python skribix_v2/<algorithm_directory>/train.py --data <path_to_dataset>
-    ```
-   Replace `<algorithm_directory>` with the desired algorithm directory.
+**Frontend**, in a second terminal:
 
-### Testing Models
-1. Test a trained model:
-    ```bash
-    python skribix_v2/<algorithm_directory>/test.py --model <path_to_model> --data <path_to_test_data>
-    ```
-    Replace `<algorithm_directory>` with the desired algorithm directory.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-## Models Used
-- PCA + Naive Bayes
-- PCA + KNN
-- ANN (Artificial Neural Network)
-- CNN (Convolutional Neural Network)
-- K-Means + KNN
-- Mean-Shift Clustering + KNN
-- GMM + KNN
-- SVM 
-- K-Means + SVM
-- PCA + SVM
+## What is in this branch
+
+| Folder | Contents |
+|---|---|
+| `backend_api/` | Flask prediction API |
+| `frontend/` | React drawing tool |
+
+The [`main`](https://github.com/Krish2005tech/Skribix/tree/main) branch has the notebooks, features, sketches and presentation.
 
 ## Dataset
-You can use publicly available sketch datasets such as:
-1. [**How Do Humans Sketch Objects?**](https://cybertron.cg.tu-berlin.de/eitz/projects/classifysketch/)
 
-2. **Hand-picked Dataset**: `skribix_v2/sketches` </br>
-Custom Feature Extraction: The project includes cutomized features extracted manuall and stored in `.npy` file format. These files contain preprocessed data specifically tailored for training and testing particular models. </br>
-`.npy` file directories - 
-- `skribix_v2/feature extraction`
-- `skribix_v2/feature_extraction_smooth`
-- `skribix_v2/edge_detection`
-- `skribix_v2/IMageDataGenerator`
+The sketches come from [How Do Humans Sketch Objects?](https://doi.org/10.1145/2185520.2185540) by Eitz, Hays and Alexa (SIGGRAPH 2012). It has 250 classes with 80 sketches each. The 15 classes we picked are in `skribix_v2/sketches/` on `main`.
 
-## References
-- [**How Do Humans Sketch Objects?**](https://cybertron.cg.tu-berlin.de/eitz/projects/classifysketch/)
-- [**2012_siggraph_classifysketch_paper**](https://cybertron.cg.tu-berlin.de/eitz/pdf/2012_siggraph_classifysketch.pdf)
-- Scikit-learn documentation for machine learning algorithms.
-- TensorFlow for deep learning models.
+## Team
+
+[Sahil](https://github.com/Sahil-1918912) · [Anshit](https://github.com/Anshit2005) · [Krish](https://github.com/Krish2005tech) · [Sarah](https://github.com/sarahfatima1205) · [Yashraj](https://github.com/Rathodyashraj)
 
 ## License
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+[MIT](LICENSE)
